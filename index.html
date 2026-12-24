@@ -26,15 +26,128 @@
       display: block;
       touch-action: none;
     }
+
+    /* شاشة البداية قبل تشغيل اللعبة */
+    #launcher-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at top, #172554 0%, #0b0f17 65%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .launcher-card {
+      width: min(520px, 95vw);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .launcher-title {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .launcher-sub {
+      margin: 0 0 16px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #cbd5e1;
+    }
+    .choice-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .choice-btn {
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(30, 41, 59, 0.7);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .choice-btn.active {
+      background: #ea580c;
+      border-color: #fdba74;
+    }
+    .upload-box {
+      border: 1px dashed rgba(148, 163, 184, 0.45);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      background: rgba(2, 6, 23, 0.55);
+    }
+    .upload-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .file-btn {
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(14, 116, 144, 0.35);
+      color: #e0f2fe;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .file-info {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #fbbf24;
+      word-break: break-word;
+    }
+    .start-row {
+      display: flex;
+      gap: 10px;
+    }
+    #start-game-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: 0;
+      background: #16a34a;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    #skip-start-btn {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* شريط التحكم العلوي بعد التشغيل */
     #top-controls {
       position: fixed;
       top: 8px;
       left: 8px;
       z-index: 50;
-      display: flex;
+      display: none;
       flex-wrap: wrap;
       gap: 6px;
       direction: rtl;
+    }
+    body.game-started #top-controls {
+      display: flex;
     }
     .top-bar-btn {
       padding: 6px 10px;
@@ -72,13 +185,23 @@
       padding: 2px 6px;
       cursor: pointer;
     }
+
+    /* أزرار اللمس مخفية حتى تبدأ اللعبة */
     #touch-ui {
       position: fixed;
       inset: 0;
       z-index: 20;
       pointer-events: none;
       direction: ltr;
+      display: none;
     }
+    body.game-started #touch-ui {
+      display: block;
+    }
+    body.game-started.touch-hidden #touch-ui {
+      display: none;
+    }
+
     .ctrl-item {
       position: fixed;
       pointer-events: auto;
@@ -115,7 +238,6 @@
       box-shadow: 0 0 12px rgba(249,115,22,.65);
     }
 
-    /* أنالوج الحركة */
     #analog-base {
       width: 126px;
       height: 126px;
@@ -137,7 +259,6 @@
       pointer-events: none;
     }
 
-    /* شريط تحكم التكبير/التصغير أثناء وضع التعديل */
     #edit-panel {
       position: fixed;
       top: 46px;
@@ -166,7 +287,45 @@
   </style>
 </head>
 <body class="mode-hl">
+  <!-- شاشة اختيار اللعبة وطريقة الرفع أولاً -->
+  <div id="launcher-overlay">
+    <div class="launcher-card">
+      <h1 class="launcher-title">إعداد تشغيل WebXash</h1>
+      <p class="launcher-sub">اختر اللعبة وطريقة تحميل الملفات أولاً، وستظهر أزرار التحكم بعد بدء التشغيل.</p>
+
+      <div class="section-label">1. اختر وضع اللعبة</div>
+      <div class="choice-row">
+        <button id="pick-hl" class="choice-btn active" type="button">Half-Life 1 (valve)</button>
+        <button id="pick-cs" class="choice-btn" type="button">CS 1.6 (cstrike)</button>
+      </div>
+
+      <div class="section-label">2. اختر طريقة تحميل ملفات اللعبة</div>
+      <div class="choice-row">
+        <button id="pick-zip" class="choice-btn active" type="button">ملف ZIP</button>
+        <button id="pick-files" class="choice-btn" type="button">رفع مجلد / ملفات</button>
+      </div>
+
+      <div class="upload-box">
+        <div class="upload-actions">
+          <label id="zip-label" class="file-btn" for="zip-input">اختيار ملف .ZIP</label>
+          <label id="dir-label" class="file-btn" for="dir-input" style="display:none;">اختيار مجلد اللعبة</label>
+          <label id="multi-label" class="file-btn" for="multi-input" style="display:none;">اختيار عدة ملفات</label>
+        </div>
+        <input id="zip-input" type="file" accept=".zip,application/zip" hidden />
+        <input id="dir-input" type="file" webkitdirectory directory multiple hidden />
+        <input id="multi-input" type="file" multiple hidden />
+        <div id="selected-game-info" class="file-info">لم يتم اختيار ملفات بعد (يمكنك المتابعة إذا كانت مخزنة مسبقاً).</div>
+      </div>
+
+      <div class="start-row">
+        <button id="start-game-btn" type="button">تشغيل اللعبة وإظهار الأزرار</button>
+        <button id="skip-start-btn" type="button">دخول مباشر</button>
+      </div>
+    </div>
+  </div>
+
   <div id="top-controls">
+    <button id="open-launcher-btn" class="top-bar-btn" type="button">تغيير اللعبة / الرفع</button>
     <button id="toggle-touch" class="top-bar-btn" type="button">إخفاء التاتش</button>
     <button id="mode-switch" class="top-bar-btn" type="button">الوضع: HL1</button>
     <button id="edit-layout-btn" class="top-bar-btn" type="button">تعديل الأزرار</button>
@@ -180,7 +339,7 @@
   </div>
 
   <div id="status">
-    <span id="status-text">جاري تهيئة المحرك...</span>
+    <span id="status-text">في انتظار اختيار اللعبة...</span>
     <button id="hide-status" type="button">إخفاء</button>
   </div>
 
@@ -242,26 +401,126 @@
     window.Module.locateFile = (p) => './' + p.replace(/^\.?\//, '');
     window.Module.setStatus = (t) => { if (t) setStatus(t); };
 
+    // حالة اللانشر واختيار اللعبة
+    const launcherOverlay = document.getElementById('launcher-overlay');
+    const pickHl = document.getElementById('pick-hl');
+    const pickCs = document.getElementById('pick-cs');
+    const pickZip = document.getElementById('pick-zip');
+    const pickFiles = document.getElementById('pick-files');
+    const zipInput = document.getElementById('zip-input');
+    const dirInput = document.getElementById('dir-input');
+    const multiInput = document.getElementById('multi-input');
+    const zipLabel = document.getElementById('zip-label');
+    const dirLabel = document.getElementById('dir-label');
+    const multiLabel = document.getElementById('multi-label');
+    const infoEl = document.getElementById('selected-game-info');
+    const modeSwitch = document.getElementById('mode-switch');
+
+    let selectedGame = 'hl';
+    let uploadMode = 'zip';
+    let selectedPayload = { type: null, zipFile: null, files: [] };
+
+    function applyGameMode(game) {
+      selectedGame = game;
+      const isCS = game === 'cs';
+      pickHl.classList.toggle('active', !isCS);
+      pickCs.classList.toggle('active', isCS);
+      document.body.classList.toggle('mode-cs', isCS);
+      document.body.classList.toggle('mode-hl', !isCS);
+      modeSwitch.textContent = isCS ? 'الوضع: CS 1.6' : 'الوضع: HL1';
+      window.XashSelectedGame = isCS ? 'cstrike' : 'valve';
+    }
+
+    function applyUploadMode(mode) {
+      uploadMode = mode;
+      const isZip = mode === 'zip';
+      pickZip.classList.toggle('active', isZip);
+      pickFiles.classList.toggle('active', !isZip);
+      zipLabel.style.display = isZip ? 'inline-block' : 'none';
+      dirLabel.style.display = isZip ? 'none' : 'inline-block';
+      multiLabel.style.display = isZip ? 'none' : 'inline-block';
+    }
+
+    pickHl.addEventListener('click', () => applyGameMode('hl'));
+    pickCs.addEventListener('click', () => applyGameMode('cs'));
+    pickZip.addEventListener('click', () => applyUploadMode('zip'));
+    pickFiles.addEventListener('click', () => applyUploadMode('files'));
+
+    zipInput.addEventListener('change', () => {
+      const f = zipInput.files && zipInput.files[0];
+      if (!f) return;
+      selectedPayload = { type: 'zip', zipFile: f, files: [] };
+      infoEl.textContent = `ملف ZIP: ${f.name} (${(f.size / (1024 * 1024)).toFixed(1)} MB)`;
+    });
+
+    function handleFileList(list) {
+      const arr = Array.from(list || []);
+      if (!arr.length) return;
+      selectedPayload = { type: 'files', zipFile: null, files: arr };
+      const totalMB = (arr.reduce((sum, f) => sum + f.size, 0) / (1024 * 1024)).toFixed(1);
+      infoEl.textContent = `تم اختيار ${arr.length} ملف (${totalMB} MB)`;
+    }
+    dirInput.addEventListener('change', () => handleFileList(dirInput.files));
+    multiInput.addEventListener('change', () => handleFileList(multiInput.files));
+
+    function saveZipReferenceToIDB(file, gameDir) {
+      return new Promise((resolve) => {
+        if (!('indexedDB' in window) || !file) return resolve();
+        const req = indexedDB.open('webxash_game_store', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('archives')) db.createObjectStore('archives');
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('archives', 'readwrite');
+          tx.objectStore('archives').put({ name: file.name, blob: file, savedAt: Date.now() }, gameDir);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        };
+        req.onerror = () => resolve();
+      });
+    }
+
+    async function startGame(skipPayload = false) {
+      const gameDir = selectedGame === 'cs' ? 'cstrike' : 'valve';
+      window.Module.gameDir = gameDir;
+      window.XashGameFiles = selectedPayload.files;
+      window.XashGameZip = selectedPayload.zipFile;
+
+      if (!skipPayload && selectedPayload.type === 'zip' && selectedPayload.zipFile) {
+        setStatus(`جاري حفظ أرشيف ${gameDir}...`);
+        await saveZipReferenceToIDB(selectedPayload.zipFile, gameDir);
+      }
+      if (!skipPayload && typeof window.onXashGameDataReady === 'function') {
+        window.onXashGameDataReady({ game: gameDir, payload: selectedPayload });
+      }
+
+      launcherOverlay.style.display = 'none';
+      document.body.classList.add('game-started');
+      applyLayout();
+      setStatus(`تم تشغيل وضع ${selectedGame === 'cs' ? 'CS 1.6' : 'HL1'}`);
+    }
+
+    document.getElementById('start-game-btn').addEventListener('click', () => startGame(false));
+    document.getElementById('skip-start-btn').addEventListener('click', () => startGame(true));
+    document.getElementById('open-launcher-btn').addEventListener('click', () => {
+      launcherOverlay.style.display = 'flex';
+    });
+
     // إظهار / إخفاء التاتش
     const touchUi = document.getElementById('touch-ui');
     const toggleBtn = document.getElementById('toggle-touch');
     toggleBtn.addEventListener('click', () => {
-      const hidden = touchUi.style.display === 'none';
-      touchUi.style.display = hidden ? 'block' : 'none';
-      toggleBtn.textContent = hidden ? 'إخفاء التاتش' : 'إظهار التاتش';
+      const hidden = document.body.classList.toggle('touch-hidden');
+      toggleBtn.textContent = hidden ? 'إظهار التاتش' : 'إخفاء التاتش';
     });
 
-    // التبديل بين HL1 و CS 1.6
-    const modeSwitch = document.getElementById('mode-switch');
-    let isCS = false;
     modeSwitch.addEventListener('click', () => {
-      isCS = !isCS;
-      document.body.classList.toggle('mode-cs', isCS);
-      document.body.classList.toggle('mode-hl', !isCS);
-      modeSwitch.textContent = isCS ? 'الوضع: CS 1.6' : 'الوضع: HL1';
+      applyGameMode(selectedGame === 'hl' ? 'cs' : 'hl');
     });
 
-    // المواضع الافتراضية كنسب مئوية من الشاشة لتناسب كل المقاسات
+    // المواضع الافتراضية
     function getDefaultLayout() {
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -327,7 +586,7 @@
 
     applyLayout();
 
-    // نظام تعديل أماكن وأحجام الأزرار (سحب + Pinch بإصبعين + شريط تمرير)
+    // نظام تعديل أماكن وأحجام الأزرار
     let editMode = false;
     let selectedEl = null;
     const editBtn = document.getElementById('edit-layout-btn');
@@ -376,7 +635,6 @@
       saveLayout();
     });
 
-    // دعم السحب بإصبع والتكبير/التصغير بإصبعين (Pinch-to-Zoom) لكل عنصر في وضع التعديل
     items.forEach((el) => {
       const pointers = new Map();
       let startX = 0, startY = 0, origX = 0, origY = 0;
@@ -433,7 +691,6 @@
       el.addEventListener('pointercancel', endPtr);
     });
 
-    // خريطة المفاتيح وإرسال الأوامر للمحرك
     const keyMap = {
       Digit1:{key:'1',keyCode:49}, Digit2:{key:'2',keyCode:50}, Digit3:{key:'3',keyCode:51},
       Digit4:{key:'4',keyCode:52}, Digit5:{key:'5',keyCode:53},
@@ -459,7 +716,6 @@
       document.dispatchEvent(evt);
     }
 
-    // تشغيل الأزرار أثناء اللعب (زر الضرب ثابت تماماً لا يتحرك مع السحب)
     document.querySelectorAll('.x-btn').forEach((btn) => {
       const code = btn.dataset.key;
       const mouseBtn = btn.dataset.mouse;
@@ -488,7 +744,6 @@
       btn.addEventListener('pointercancel', up);
     });
 
-    // أنالوج الحركة أثناء اللعب
     const base = document.getElementById('analog-base');
     const stick = document.getElementById('analog-stick');
     let analogPointerId = null;
