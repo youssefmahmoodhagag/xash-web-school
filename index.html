@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>WebXash PWA (HL1 & CS 1.6)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0b0f17;
+      color: #e5e7eb;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      touch-action: none;
+    }
+    #top-controls {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      direction: rtl;
+    }
+    .top-bar-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.25);
+      background: rgba(15,23,42,.82);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .top-bar-btn.active {
+      background: #ea580c;
+      border-color: #fdba74;
+    }
+    #status {
+      position: fixed;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: rgba(0,0,0,.78);
+      border: 1px solid rgba(255,255,255,.15);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    #hide-status {
+      margin-right: 6px;
+      background: #1f2937;
+      color: #fff;
+      border: 0;
+      border-radius: 5px;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+    #touch-ui {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      direction: ltr;
+    }
+    .ctrl-item {
+      position: fixed;
+      pointer-events: auto;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transform-origin: center center;
+    }
+    .x-btn {
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,.38);
+      background: rgba(15,23,42,.28);
+      color: rgba(255,255,255,.94);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .x-btn.active {
+      background: rgba(249,115,22,.48);
+      border-color: #fb923c;
+    }
+    .x-rect {
+      border-radius: 8px;
+    }
+    body.edit-mode .ctrl-item {
+      outline: 2px dashed #38bdf8;
+      background: rgba(56, 189, 248, 0.22) !important;
+      cursor: move;
+    }
+    body.edit-mode .ctrl-item.selected {
+      outline: 2px solid #f97316;
+      box-shadow: 0 0 12px rgba(249,115,22,.65);
+    }
+
+    /* أنالوج الحركة */
+    #analog-base {
+      width: 126px;
+      height: 126px;
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,.35);
+      background: rgba(15,23,42,.22);
+    }
+    #analog-stick {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 54px;
+      height: 54px;
+      margin-left: -27px;
+      margin-top: -27px;
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,.6);
+      background: rgba(255,255,255,.3);
+      pointer-events: none;
+    }
+
+    /* شريط تحكم التكبير/التصغير أثناء وضع التعديل */
+    #edit-panel {
+      position: fixed;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      background: rgba(15,23,42,.92);
+      border: 1px solid rgba(56,189,248,.5);
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      direction: rtl;
+    }
+    body.edit-mode #edit-panel {
+      display: flex;
+    }
+    #scale-slider {
+      width: 130px;
+    }
+
+    body.mode-hl .cs-only { display: none !important; }
+    body.mode-cs .hl-only { display: none !important; }
+  </style>
+</head>
+<body class="mode-hl">
+  <div id="top-controls">
+    <button id="toggle-touch" class="top-bar-btn" type="button">إخفاء التاتش</button>
+    <button id="mode-switch" class="top-bar-btn" type="button">الوضع: HL1</button>
+    <button id="edit-layout-btn" class="top-bar-btn" type="button">تعديل الأزرار</button>
+    <button id="reset-layout-btn" class="top-bar-btn" type="button" style="display:none;">إعادة الضبط</button>
+  </div>
+
+  <div id="edit-panel">
+    <span id="selected-label">اسحب أي زر أو كبّره بإصبعين</span>
+    <label>الحجم: <input id="scale-slider" type="range" min="0.5" max="2.2" step="0.05" value="1" /></label>
+    <span id="scale-val">100%</span>
+  </div>
+
+  <div id="status">
+    <span id="status-text">جاري تهيئة المحرك...</span>
+    <button id="hide-status" type="button">إخفاء</button>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <div id="touch-ui">
+    <!-- خانات الأسلحة 1-5 -->
+    <button id="slot1" class="ctrl-item x-btn x-rect" data-key="Digit1" data-w="42" data-h="32">1</button>
+    <button id="slot2" class="ctrl-item x-btn x-rect" data-key="Digit2" data-w="42" data-h="32">2</button>
+    <button id="slot3" class="ctrl-item x-btn x-rect" data-key="Digit3" data-w="42" data-h="32">3</button>
+    <button id="slot4" class="ctrl-item x-btn x-rect" data-key="Digit4" data-w="42" data-h="32">4</button>
+    <button id="slot5" class="ctrl-item x-btn x-rect" data-key="Digit5" data-w="42" data-h="32">5</button>
+
+    <!-- شريط علوي -->
+    <button id="btn-gear"   class="ctrl-item x-btn" data-key="Backquote" data-w="50" data-h="50">⚙</button>
+    <button id="btn-load"   class="ctrl-item x-btn x-rect hl-only" data-key="F9" data-w="50" data-h="42">Load</button>
+    <button id="btn-save"   class="ctrl-item x-btn x-rect hl-only" data-key="F6" data-w="50" data-h="42">Save</button>
+    <button id="btn-light"  class="ctrl-item x-btn" data-key="KeyF" data-w="44" data-h="44">🔦</button>
+
+    <!-- أزرار CS 1.6 الخاصة -->
+    <button id="btn-drop"   class="ctrl-item x-btn x-rect cs-only" data-key="KeyG" data-w="44" data-h="34">Drop</button>
+    <button id="btn-equip"  class="ctrl-item x-btn cs-only" data-key="F1" data-w="38" data-h="38">Eq</button>
+    <button id="btn-ammo"   class="ctrl-item x-btn cs-only" data-key="KeyR" data-w="38" data-h="38">Ammo</button>
+    <button id="btn-scores" class="ctrl-item x-btn x-rect cs-only" data-key="Tab" data-w="46" data-h="42">TAB</button>
+    <button id="btn-radio"  class="ctrl-item x-btn cs-only" data-key="KeyZ" data-w="44" data-h="44">📻</button>
+    <button id="btn-team"   class="ctrl-item x-btn x-rect cs-only" data-key="KeyM" data-w="54" data-h="34">TEAM</button>
+    <button id="btn-buy"    class="ctrl-item x-btn x-rect cs-only" data-key="KeyB" data-w="54" data-h="42">🛒</button>
+    <button id="btn-walk"   class="ctrl-item x-btn x-rect cs-only" data-key="ShiftLeft" data-w="52" data-h="42">مشي</button>
+
+    <!-- يسار -->
+    <button id="btn-menu"   class="ctrl-item x-btn x-rect" data-key="Escape" data-w="42" data-h="34">☰</button>
+    <button id="btn-reload" class="ctrl-item x-btn" data-key="KeyR" data-w="54" data-h="54" style="font-size:16px;">R</button>
+
+    <!-- أنالوج الحركة -->
+    <div id="analog-base" class="ctrl-item" data-w="126" data-h="126">
+      <div id="analog-stick"></div>
+    </div>
+
+    <!-- يمين (زر الضرب ثابت تماماً) -->
+    <button id="btn-fire" class="ctrl-item x-btn" data-mouse="0" data-w="76" data-h="76" style="font-size:22px;">✚</button>
+    <button id="btn-alt"  class="ctrl-item x-btn" data-mouse="2" data-w="72" data-h="72" style="font-size:18px;">⊕</button>
+    <button id="btn-duck" class="ctrl-item x-btn" data-key="ControlLeft" data-w="62" data-h="62">انحناء</button>
+    <button id="btn-use"  class="ctrl-item x-btn" data-key="KeyE" data-w="62" data-h="62">تفاعل</button>
+    <button id="btn-jump" class="ctrl-item x-btn" data-key="Space" data-w="62" data-h="62">قفز</button>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const statusText = document.getElementById('status-text');
+    document.getElementById('hide-status').addEventListener('click', () => statusEl.style.display = 'none');
+    const setStatus = (m) => { statusText.textContent = m; };
+
+    window.addEventListener('error', (e) => setStatus('خطأ: ' + (e.message || 'فشل تحميل سكربت')));
+    window.addEventListener('unhandledrejection', (e) => setStatus('رفض Promise: ' + (e.reason?.message || e.reason || 'غير معروف')));
+
+    window.Module = window.Module || {};
+    const canvas = document.getElementById('canvas');
+    window.Module.canvas = canvas;
+    window.Module.locateFile = (p) => './' + p.replace(/^\.?\//, '');
+    window.Module.setStatus = (t) => { if (t) setStatus(t); };
+
+    // إظهار / إخفاء التاتش
+    const touchUi = document.getElementById('touch-ui');
+    const toggleBtn = document.getElementById('toggle-touch');
+    toggleBtn.addEventListener('click', () => {
+      const hidden = touchUi.style.display === 'none';
+      touchUi.style.display = hidden ? 'block' : 'none';
+      toggleBtn.textContent = hidden ? 'إخفاء التاتش' : 'إظهار التاتش';
+    });
+
+    // التبديل بين HL1 و CS 1.6
+    const modeSwitch = document.getElementById('mode-switch');
+    let isCS = false;
+    modeSwitch.addEventListener('click', () => {
+      isCS = !isCS;
+      document.body.classList.toggle('mode-cs', isCS);
+      document.body.classList.toggle('mode-hl', !isCS);
+      modeSwitch.textContent = isCS ? 'الوضع: CS 1.6' : 'الوضع: HL1';
+    });
+
+    // المواضع الافتراضية كنسب مئوية من الشاشة لتناسب كل المقاسات
+    function getDefaultLayout() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      return {
+        'slot1':      { x: 10,          y: 46,       scale: 1 },
+        'slot2':      { x: 56,          y: 46,       scale: 1 },
+        'slot3':      { x: 102,         y: 46,       scale: 1 },
+        'slot4':      { x: 148,         y: 46,       scale: 1 },
+        'slot5':      { x: 194,         y: 46,       scale: 1 },
+        'btn-gear':   { x: w/2 - 25,    y: 8,        scale: 1 },
+        'btn-load':   { x: w - 186,     y: 10,       scale: 1 },
+        'btn-save':   { x: w - 130,     y: 10,       scale: 1 },
+        'btn-light':  { x: w - 72,      y: 10,       scale: 1 },
+        'btn-drop':   { x: w/2 - 75,    y: 64,       scale: 1 },
+        'btn-equip':  { x: w/2 - 20,    y: 64,       scale: 1 },
+        'btn-ammo':   { x: w/2 + 28,    y: 64,       scale: 1 },
+        'btn-scores': { x: w - 238,     y: 10,       scale: 1 },
+        'btn-radio':  { x: 12,          y: h*0.42,   scale: 1 },
+        'btn-reload': { x: 18,          y: h - 236,  scale: 1 },
+        'btn-team':   { x: 10,          y: h - 44,   scale: 1 },
+        'btn-menu':   { x: 72,          y: h - 44,   scale: 1 },
+        'btn-buy':    { x: w/2 - 27,    y: h - 52,   scale: 1 },
+        'analog-base':{ x: 34,          y: h - 168,  scale: 1 },
+        'btn-fire':   { x: w - 168,     y: h - 202,  scale: 1 },
+        'btn-alt':    { x: w - 164,     y: h - 114,  scale: 1 },
+        'btn-duck':   { x: w - 74,      y: h - 272,  scale: 1 },
+        'btn-use':    { x: w - 74,      y: h - 194,  scale: 1 },
+        'btn-jump':   { x: w - 74,      y: h - 114,  scale: 1 },
+        'btn-walk':   { x: w - 228,     y: h - 56,   scale: 1 }
+      };
+    }
+
+    const STORAGE_KEY = 'webxash_touch_layout_v1';
+    let layout = {};
+    try {
+      layout = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    } catch (_) {
+      layout = {};
+    }
+
+    const items = document.querySelectorAll('.ctrl-item');
+    function applyLayout() {
+      const defaults = getDefaultLayout();
+      items.forEach((el) => {
+        const id = el.id;
+        const cfg = layout[id] || defaults[id] || { x: 20, y: 20, scale: 1 };
+        const baseW = Number(el.dataset.w) || 50;
+        const baseH = Number(el.dataset.h) || 50;
+        el.style.width = baseW + 'px';
+        el.style.height = baseH + 'px';
+        el.style.left = cfg.x + 'px';
+        el.style.top = cfg.y + 'px';
+        el.style.transform = `scale(${cfg.scale})`;
+        layout[id] = { ...cfg };
+      });
+    }
+
+    function saveLayout() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+      } catch (_) {}
+    }
+
+    applyLayout();
+
+    // نظام تعديل أماكن وأحجام الأزرار (سحب + Pinch بإصبعين + شريط تمرير)
+    let editMode = false;
+    let selectedEl = null;
+    const editBtn = document.getElementById('edit-layout-btn');
+    const resetBtn = document.getElementById('reset-layout-btn');
+    const scaleSlider = document.getElementById('scale-slider');
+    const scaleVal = document.getElementById('scale-val');
+    const selectedLabel = document.getElementById('selected-label');
+
+    function selectItem(el) {
+      items.forEach((i) => i.classList.remove('selected'));
+      selectedEl = el;
+      if (!el) return;
+      el.classList.add('selected');
+      const s = layout[el.id]?.scale || 1;
+      scaleSlider.value = s;
+      scaleVal.textContent = Math.round(s * 100) + '%';
+      selectedLabel.textContent = 'العنصر: ' + (el.textContent.trim() || 'الأنالوج');
+    }
+
+    editBtn.addEventListener('click', () => {
+      editMode = !editMode;
+      document.body.classList.toggle('edit-mode', editMode);
+      editBtn.classList.toggle('active', editMode);
+      editBtn.textContent = editMode ? 'حفظ التخطيط' : 'تعديل الأزرار';
+      resetBtn.style.display = editMode ? 'inline-block' : 'none';
+      if (!editMode) {
+        saveLayout();
+        items.forEach((i) => i.classList.remove('selected'));
+        selectedEl = null;
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      layout = getDefaultLayout();
+      applyLayout();
+      saveLayout();
+      if (selectedEl) selectItem(selectedEl);
+    });
+
+    scaleSlider.addEventListener('input', () => {
+      if (!selectedEl) return;
+      const s = parseFloat(scaleSlider.value);
+      layout[selectedEl.id].scale = s;
+      selectedEl.style.transform = `scale(${s})`;
+      scaleVal.textContent = Math.round(s * 100) + '%';
+      saveLayout();
+    });
+
+    // دعم السحب بإصبع والتكبير/التصغير بإصبعين (Pinch-to-Zoom) لكل عنصر في وضع التعديل
+    items.forEach((el) => {
+      const pointers = new Map();
+      let startX = 0, startY = 0, origX = 0, origY = 0;
+      let startDist = 0, startScale = 1;
+
+      el.addEventListener('pointerdown', (e) => {
+        if (!editMode) return;
+        e.preventDefault();
+        e.stopPropagation();
+        el.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        selectItem(el);
+
+        if (pointers.size === 1) {
+          startX = e.clientX;
+          startY = e.clientY;
+          origX = layout[el.id].x;
+          origY = layout[el.id].y;
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          startDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+          startScale = layout[el.id].scale || 1;
+        }
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!editMode || !pointers.has(e.pointerId)) return;
+        e.preventDefault();
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pointers.size === 1) {
+          const nx = Math.max(0, Math.min(window.innerWidth - 20, origX + (e.clientX - startX)));
+          const ny = Math.max(0, Math.min(window.innerHeight - 20, origY + (e.clientY - startY)));
+          layout[el.id].x = nx;
+          layout[el.id].y = ny;
+          el.style.left = nx + 'px';
+          el.style.top = ny + 'px';
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const newScale = Math.max(0.5, Math.min(2.2, startScale * (dist / startDist)));
+          layout[el.id].scale = newScale;
+          el.style.transform = `scale(${newScale})`;
+          scaleSlider.value = newScale;
+          scaleVal.textContent = Math.round(newScale * 100) + '%';
+        }
+      });
+
+      const endPtr = (e) => {
+        pointers.delete(e.pointerId);
+        if (editMode) saveLayout();
+      };
+      el.addEventListener('pointerup', endPtr);
+      el.addEventListener('pointercancel', endPtr);
+    });
+
+    // خريطة المفاتيح وإرسال الأوامر للمحرك
+    const keyMap = {
+      Digit1:{key:'1',keyCode:49}, Digit2:{key:'2',keyCode:50}, Digit3:{key:'3',keyCode:51},
+      Digit4:{key:'4',keyCode:52}, Digit5:{key:'5',keyCode:53},
+      KeyW:{key:'w',keyCode:87}, KeyA:{key:'a',keyCode:65}, KeyS:{key:'s',keyCode:83}, KeyD:{key:'d',keyCode:68},
+      KeyB:{key:'b',keyCode:66}, KeyE:{key:'e',keyCode:69}, KeyF:{key:'f',keyCode:70}, KeyG:{key:'g',keyCode:71},
+      KeyM:{key:'m',keyCode:77}, KeyR:{key:'r',keyCode:82}, KeyZ:{key:'z',keyCode:90},
+      Space:{key:' ',keyCode:32}, ControlLeft:{key:'Control',keyCode:17}, ShiftLeft:{key:'Shift',keyCode:16},
+      Tab:{key:'Tab',keyCode:9}, Escape:{key:'Escape',keyCode:27}, Backquote:{key:'`',keyCode:192},
+      F1:{key:'F1',keyCode:112}, F6:{key:'F6',keyCode:117}, F9:{key:'F9',keyCode:120}
+    };
+
+    const activeKeys = new Set();
+    function setKeyState(code, down) {
+      if (!code) return;
+      if (down && activeKeys.has(code)) return;
+      if (!down && !activeKeys.has(code)) return;
+      down ? activeKeys.add(code) : activeKeys.delete(code);
+      const info = keyMap[code] || { key: '', keyCode: 0 };
+      const evt = new KeyboardEvent(down ? 'keydown' : 'keyup', {
+        code, key: info.key, keyCode: info.keyCode, which: info.keyCode, bubbles: true, cancelable: true
+      });
+      window.dispatchEvent(evt);
+      document.dispatchEvent(evt);
+    }
+
+    // تشغيل الأزرار أثناء اللعب (زر الضرب ثابت تماماً لا يتحرك مع السحب)
+    document.querySelectorAll('.x-btn').forEach((btn) => {
+      const code = btn.dataset.key;
+      const mouseBtn = btn.dataset.mouse;
+      const down = (e) => {
+        if (editMode) return;
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        btn.classList.add('active');
+        if (code) setKeyState(code, true);
+        if (mouseBtn !== undefined) {
+          const b = Number(mouseBtn);
+          canvas.dispatchEvent(new MouseEvent('mousedown', { button: b, buttons: 1 << b, bubbles: true }));
+        }
+      };
+      const up = () => {
+        if (editMode) return;
+        btn.classList.remove('active');
+        if (code) setKeyState(code, false);
+        if (mouseBtn !== undefined) {
+          const b = Number(mouseBtn);
+          canvas.dispatchEvent(new MouseEvent('mouseup', { button: b, buttons: 0, bubbles: true }));
+        }
+      };
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+    });
+
+    // أنالوج الحركة أثناء اللعب
+    const base = document.getElementById('analog-base');
+    const stick = document.getElementById('analog-stick');
+    let analogPointerId = null;
+    const deadzone = 0.28;
+
+    function updateAnalog(clientX, clientY) {
+      const rect = base.getBoundingClientRect();
+      const scale = layout['analog-base']?.scale || 1;
+      const maxRadius = 38 * scale;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      stick.style.transform = `translate(${dx / scale}px, ${dy / scale}px)`;
+
+      const nx = dx / maxRadius;
+      const ny = dy / maxRadius;
+      setKeyState('KeyW', ny < -deadzone);
+      setKeyState('KeyS', ny > deadzone);
+      setKeyState('KeyA', nx < -deadzone);
+      setKeyState('KeyD', nx > deadzone);
+    }
+
+    function resetAnalog() {
+      analogPointerId = null;
+      stick.style.transform = 'translate(0px, 0px)';
+      ['KeyW','KeyA','KeyS','KeyD'].forEach((k) => setKeyState(k, false));
+    }
+
+    base.addEventListener('pointerdown', (e) => {
+      if (editMode) return;
+      e.preventDefault();
+      analogPointerId = e.pointerId;
+      base.setPointerCapture(e.pointerId);
+      updateAnalog(e.clientX, e.clientY);
+    });
+    base.addEventListener('pointermove', (e) => {
+      if (!editMode && e.pointerId === analogPointerId) updateAnalog(e.clientX, e.clientY);
+    });
+    base.addEventListener('pointerup', (e) => { if (e.pointerId === analogPointerId) resetAnalog(); });
+    base.addEventListener('pointercancel', (e) => { if (e.pointerId === analogPointerId) resetAnalog(); });
+  </script>
+
+  <script src="./constants.js"></script>
+  <script src="./net.js"></script>
+  <script src="./raw.js"></script>
+  <script src="./xash3d.js"></script>
+  <script src="./xash.js"></script>
+  <script src="./index.js"></script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', async () => {
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js');
+          if (reg.installing || reg.waiting || reg.active) setStatus('تم تسجيل Service Worker بنجاح');
+        } catch (err) {
+          setStatus('فشل تسجيل Service Worker: ' + err.message);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
