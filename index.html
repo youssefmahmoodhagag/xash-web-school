@@ -306,14 +306,15 @@
       </div>
 
       <div class="upload-box">
+        <div class="section-label" style="margin-bottom:8px;">3. رفع ملفات اللعبة (ZIP أو مجلد valve / cstrike)</div>
         <div class="upload-actions">
-          <label id="zip-label" class="file-btn" for="zip-input">اختيار ملف .ZIP</label>
-          <label id="dir-label" class="file-btn" for="dir-input" style="display:none;">اختيار مجلد اللعبة</label>
-          <label id="multi-label" class="file-btn" for="multi-input" style="display:none;">اختيار عدة ملفات</label>
+          <button id="zip-pick-btn" class="file-btn" type="button">📦 رفع ملف ZIP</button>
+          <button id="dir-pick-btn" class="file-btn" type="button">📁 رفع مجلد اللعبة</button>
+          <button id="multi-pick-btn" class="file-btn" type="button">📄 رفع ملفات متعددة</button>
         </div>
-        <input id="zip-input" type="file" accept=".zip,application/zip" hidden />
-        <input id="dir-input" type="file" webkitdirectory directory multiple hidden />
-        <input id="multi-input" type="file" multiple hidden />
+        <input id="zip-input" type="file" accept=".zip,application/zip" style="display:none;" />
+        <input id="dir-input" type="file" webkitdirectory directory multiple style="display:none;" />
+        <input id="multi-input" type="file" multiple style="display:none;" />
         <div id="selected-game-info" class="file-info">لم يتم اختيار ملفات بعد (يمكنك المتابعة إذا كانت مخزنة مسبقاً).</div>
       </div>
 
@@ -326,6 +327,7 @@
 
   <div id="top-controls">
     <button id="open-launcher-btn" class="top-bar-btn" type="button">تغيير اللعبة / الرفع</button>
+    <button id="quick-upload-btn" class="top-bar-btn" type="button">📦 رفع اللعبة</button>
     <button id="toggle-touch" class="top-bar-btn" type="button">إخفاء التاتش</button>
     <button id="mode-switch" class="top-bar-btn" type="button">الوضع: HL1</button>
     <button id="edit-layout-btn" class="top-bar-btn" type="button">تعديل الأزرار</button>
@@ -398,21 +400,21 @@
     window.Module = window.Module || {};
     const canvas = document.getElementById('canvas');
     window.Module.canvas = canvas;
-    window.Module.locateFile = (p) => './' + p.replace(/^\.?\//, '');
+    window.Module.locateFile = (p) => './' + p.replace(/^\.\?\//, '');
     window.Module.setStatus = (t) => { if (t) setStatus(t); };
 
-    // حالة اللانشر واختيار اللعبة
     const launcherOverlay = document.getElementById('launcher-overlay');
     const pickHl = document.getElementById('pick-hl');
     const pickCs = document.getElementById('pick-cs');
     const pickZip = document.getElementById('pick-zip');
     const pickFiles = document.getElementById('pick-files');
+    const zipPickBtn = document.getElementById('zip-pick-btn');
+    const dirPickBtn = document.getElementById('dir-pick-btn');
+    const multiPickBtn = document.getElementById('multi-pick-btn');
+    const quickUploadBtn = document.getElementById('quick-upload-btn');
     const zipInput = document.getElementById('zip-input');
     const dirInput = document.getElementById('dir-input');
     const multiInput = document.getElementById('multi-input');
-    const zipLabel = document.getElementById('zip-label');
-    const dirLabel = document.getElementById('dir-label');
-    const multiLabel = document.getElementById('multi-label');
     const infoEl = document.getElementById('selected-game-info');
     const modeSwitch = document.getElementById('mode-switch');
 
@@ -436,15 +438,24 @@
       const isZip = mode === 'zip';
       pickZip.classList.toggle('active', isZip);
       pickFiles.classList.toggle('active', !isZip);
-      zipLabel.style.display = isZip ? 'inline-block' : 'none';
-      dirLabel.style.display = isZip ? 'none' : 'inline-block';
-      multiLabel.style.display = isZip ? 'none' : 'inline-block';
+      zipPickBtn.style.display = isZip ? 'inline-block' : 'none';
+      dirPickBtn.style.display = isZip ? 'none' : 'inline-block';
+      multiPickBtn.style.display = isZip ? 'none' : 'inline-block';
     }
 
     pickHl.addEventListener('click', () => applyGameMode('hl'));
     pickCs.addEventListener('click', () => applyGameMode('cs'));
     pickZip.addEventListener('click', () => applyUploadMode('zip'));
     pickFiles.addEventListener('click', () => applyUploadMode('files'));
+
+    zipPickBtn.addEventListener('click', () => { zipInput.value = ''; zipInput.click(); });
+    dirPickBtn.addEventListener('click', () => { dirInput.value = ''; dirInput.click(); });
+    multiPickBtn.addEventListener('click', () => { multiInput.value = ''; multiInput.click(); });
+    quickUploadBtn.addEventListener('click', () => {
+      launcherOverlay.style.display = 'flex';
+      if (uploadMode === 'zip') zipInput.click();
+      else dirInput.click();
+    });
 
     zipInput.addEventListener('change', () => {
       const f = zipInput.files && zipInput.files[0];
@@ -507,9 +518,8 @@
     document.getElementById('open-launcher-btn').addEventListener('click', () => {
       launcherOverlay.style.display = 'flex';
     });
+    applyUploadMode('zip');
 
-    // إظهار / إخفاء التاتش
-    const touchUi = document.getElementById('touch-ui');
     const toggleBtn = document.getElementById('toggle-touch');
     toggleBtn.addEventListener('click', () => {
       const hidden = document.body.classList.toggle('touch-hidden');
@@ -520,7 +530,6 @@
       applyGameMode(selectedGame === 'hl' ? 'cs' : 'hl');
     });
 
-    // المواضع الافتراضية
     function getDefaultLayout() {
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -555,11 +564,7 @@
 
     const STORAGE_KEY = 'webxash_touch_layout_v1';
     let layout = {};
-    try {
-      layout = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    } catch (_) {
-      layout = {};
-    }
+    try { layout = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (_) { layout = {}; }
 
     const items = document.querySelectorAll('.ctrl-item');
     function applyLayout() {
@@ -579,14 +584,11 @@
     }
 
     function saveLayout() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
-      } catch (_) {}
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layout)); } catch (_) {}
     }
 
     applyLayout();
 
-    // نظام تعديل أماكن وأحجام الأزرار
     let editMode = false;
     let selectedEl = null;
     const editBtn = document.getElementById('edit-layout-btn');
@@ -649,10 +651,8 @@
         selectItem(el);
 
         if (pointers.size === 1) {
-          startX = e.clientX;
-          startY = e.clientY;
-          origX = layout[el.id].x;
-          origY = layout[el.id].y;
+          startX = e.clientX; startY = e.clientY;
+          origX = layout[el.id].x; origY = layout[el.id].y;
         } else if (pointers.size === 2) {
           const pts = Array.from(pointers.values());
           startDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
@@ -668,10 +668,8 @@
         if (pointers.size === 1) {
           const nx = Math.max(0, Math.min(window.innerWidth - 20, origX + (e.clientX - startX)));
           const ny = Math.max(0, Math.min(window.innerHeight - 20, origY + (e.clientY - startY)));
-          layout[el.id].x = nx;
-          layout[el.id].y = ny;
-          el.style.left = nx + 'px';
-          el.style.top = ny + 'px';
+          layout[el.id].x = nx; layout[el.id].y = ny;
+          el.style.left = nx + 'px'; el.style.top = ny + 'px';
         } else if (pointers.size === 2) {
           const pts = Array.from(pointers.values());
           const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
@@ -683,10 +681,7 @@
         }
       });
 
-      const endPtr = (e) => {
-        pointers.delete(e.pointerId);
-        if (editMode) saveLayout();
-      };
+      const endPtr = (e) => { pointers.delete(e.pointerId); if (editMode) saveLayout(); };
       el.addEventListener('pointerup', endPtr);
       el.addEventListener('pointercancel', endPtr);
     });
@@ -755,17 +750,11 @@
       const maxRadius = 38 * scale;
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      let dx = clientX - cx;
-      let dy = clientY - cy;
+      let dx = clientX - cx, dy = clientY - cy;
       const dist = Math.hypot(dx, dy);
-      if (dist > maxRadius) {
-        dx = (dx / dist) * maxRadius;
-        dy = (dy / dist) * maxRadius;
-      }
+      if (dist > maxRadius) { dx = (dx / dist) * maxRadius; dy = (dy / dist) * maxRadius; }
       stick.style.transform = `translate(${dx / scale}px, ${dy / scale}px)`;
-
-      const nx = dx / maxRadius;
-      const ny = dy / maxRadius;
+      const nx = dx / maxRadius, ny = dy / maxRadius;
       setKeyState('KeyW', ny < -deadzone);
       setKeyState('KeyS', ny > deadzone);
       setKeyState('KeyA', nx < -deadzone);
@@ -785,9 +774,7 @@
       base.setPointerCapture(e.pointerId);
       updateAnalog(e.clientX, e.clientY);
     });
-    base.addEventListener('pointermove', (e) => {
-      if (!editMode && e.pointerId === analogPointerId) updateAnalog(e.clientX, e.clientY);
-    });
+    base.addEventListener('pointermove', (e) => { if (!editMode && e.pointerId === analogPointerId) updateAnalog(e.clientX, e.clientY); });
     base.addEventListener('pointerup', (e) => { if (e.pointerId === analogPointerId) resetAnalog(); });
     base.addEventListener('pointercancel', (e) => { if (e.pointerId === analogPointerId) resetAnalog(); });
   </script>
